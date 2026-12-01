@@ -37,6 +37,22 @@ function advanced_search_default_sort_override_theme() {
 }
 
 /**
+ * Implements hook_config_schema_info_alter().
+ *
+ * Declares the 'default_sort_only' flag that the Views UI form below stores
+ * on sort handlers.
+ */
+function advanced_search_default_sort_override_config_schema_info_alter(&$definitions) {
+  if (isset($definitions['views_sort']['mapping'])) {
+    $definitions['views_sort']['mapping']['default_sort_only'] = [
+      'type' => 'boolean',
+      'label' => 'Default sort only',
+      'requiredKey' => FALSE,
+    ];
+  }
+}
+
+/**
  * Implements hook_views_pre_build().
  *
  * Replaces hook_views_pre_view.
