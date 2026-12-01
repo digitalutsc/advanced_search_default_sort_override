@@ -37,6 +37,22 @@ function advanced_search_default_sort_override_theme() {
 }
 
 /**
+ * Implements hook_config_schema_info_alter().
+ *
+ * Declares the 'default_sort_only' flag that the Views UI form below stores
+ * on sort handlers.
+ */
+function advanced_search_default_sort_override_config_schema_info_alter(&$definitions) {
+  if (isset($definitions['views_sort']['mapping'])) {
+    $definitions['views_sort']['mapping']['default_sort_only'] = [
+      'type' => 'boolean',
+      'label' => 'Default sort only',
+      'requiredKey' => FALSE,
+    ];
+  }
+}
+
+/**
  * Implements hook_views_pre_build().
  *
  * Replaces hook_views_pre_view.
@@ -51,7 +67,9 @@ function advanced_search_default_sort_override_views_pre_build(ViewExecutable $v
   $paramList = \Drupal::request()->query->all();
 
   // Only do the processing if there is any active search.
-  if (count($paramList) > 0 && array_key_exists('a', $paramList)) {
+  // A view run with execute() alone (Advanced Search's pager block) reaches
+  // this hook before ViewExecutable::initHandlers(), with no sort handlers.
+  if (count($paramList) > 0 && array_key_exists('a', $paramList) && is_array($view->sort)) {
     // Iterate through the LIVE instantiated sort objects.
     foreach ($view->sort as $id => $handler) {
       if (!empty($handler->options['default_sort_only'])) {

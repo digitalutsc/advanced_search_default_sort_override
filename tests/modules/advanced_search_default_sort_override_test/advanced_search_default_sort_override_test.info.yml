@@ -1,0 +1,9 @@
+name: 'Advanced Search View Default Sort test'
+type: module
+description: 'Test views for advanced_search_default_sort_override.'
+package: Testing
+core_version_requirement: ^10 || ^11
+dependencies:
+  - drupal:node
+  - drupal:views
+  - advanced_search_default_sort_override:advanced_search_default_sort_override
