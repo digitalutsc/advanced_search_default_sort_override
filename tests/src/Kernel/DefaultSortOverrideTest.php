@@ -13,7 +13,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Routing\Route;
 
 /**
- * Tests removing "default sort only" sorts while a search is active.
+ * Tests "default sort only" sorts with a search and with a chosen sort.
  *
  * Test_default_sort_override sorts by nid DESC (default sort only), then by
  * the exposed sort "created" and by title (both kept). Test_default_sort_plain
@@ -119,22 +119,40 @@ class DefaultSortOverrideTest extends KernelTestBase {
   }
 
   /**
-   * An exposed sort chosen in the URL applies only during a search.
+   * An exposed sort chosen in the URL decides the order.
    */
   public function testExplicitSort(): void {
     $sort = ['sort_by' => 'created', 'sort_order' => 'DESC'];
 
-    // Without a search the default sort still comes first.
+    // Without a search the default sort moves behind the other sorts. On fjt
+    // (/repertoire) it stayed first, and the chosen sort did nothing.
     $view = $this->runView('test_default_sort_override', $sort);
-    $this->assertSame(self::DEFAULT_ORDER, $this->resultIds($view));
+    $this->assertSame(self::CREATED_DESC_ORDER, $this->resultIds($view));
+    $this->assertSame(['created', 'title', 'nid'], array_keys($view->sort));
 
-    // With a search the chosen sort decides the order.
+    $view = $this->runView('test_default_sort_override', ['sort_by' => 'created', 'sort_order' => 'ASC']);
+    $this->assertSame(self::CREATED_ORDER, $this->resultIds($view));
+
+    // With a search the default sort is removed, as without a chosen sort.
     $view = $this->runView('test_default_sort_override', self::SEARCH + $sort);
     $this->assertSame(self::CREATED_DESC_ORDER, $this->resultIds($view));
     $this->assertSame(['created', 'title'], array_keys($view->sort));
 
     $view = $this->runView('test_default_sort_override', self::SEARCH + ['sort_by' => 'created', 'sort_order' => 'ASC']);
     $this->assertSame(self::CREATED_ORDER, $this->resultIds($view));
+  }
+
+  /**
+   * A sort_by that is not an exposed sort of the view leaves the sorts alone.
+   *
+   * Views rejects such a value and shows no results. In a test of its own,
+   * because the form error it sets is static and outlives the view.
+   */
+  public function testUnknownSort(): void {
+    foreach (['title', 'nid', 'nope'] as $sort_by) {
+      $view = $this->runView('test_default_sort_override', ['sort_by' => $sort_by, 'sort_order' => 'DESC']);
+      $this->assertSame(['nid', 'created', 'title'], array_keys($view->sort));
+    }
   }
 
   /**
