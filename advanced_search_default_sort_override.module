@@ -57,6 +57,11 @@ function advanced_search_default_sort_override_config_schema_info_alter(&$defini
  *
  * Replaces hook_views_pre_view.
  * This modifies the live objects instead of the config array.
+ *
+ * A "default sort only" sort decides the order only until the visitor decides
+ * it: a search removes it, and an exposed sort chosen without a search moves
+ * it behind the other sorts, where it only orders rows the chosen sort leaves
+ * equal.
  */
 function advanced_search_default_sort_override_views_pre_build(ViewExecutable $view) {
   // Only run on views except for the admin UI.
@@ -64,18 +69,41 @@ function advanced_search_default_sort_override_views_pre_build(ViewExecutable $v
     return;
   }
 
-  $paramList = \Drupal::request()->query->all();
-
-  // Only do the processing if there is any active search.
   // A view run with execute() alone (Advanced Search's pager block) reaches
   // this hook before ViewExecutable::initHandlers(), with no sort handlers.
-  if (count($paramList) > 0 && array_key_exists('a', $paramList) && is_array($view->sort)) {
-    // Iterate through the LIVE instantiated sort objects.
-    foreach ($view->sort as $id => $handler) {
-      if (!empty($handler->options['default_sort_only'])) {
-        // Unset the live object sort.
-        unset($view->sort[$id]);
-      }
+  if (!is_array($view->sort)) {
+    return;
+  }
+
+  // The LIVE instantiated sort objects that are flagged.
+  $default_only = array_filter($view->sort, fn($handler) => !empty($handler->options['default_sort_only']));
+  if (!$default_only) {
+    return;
+  }
+
+  $paramList = \Drupal::request()->query->all();
+
+  // An active search: unset the live object sorts.
+  if (array_key_exists('a', $paramList)) {
+    $view->sort = array_diff_key($view->sort, $default_only);
+    return;
+  }
+
+  // No search, but the visitor chose one of the view's exposed sorts (the
+  // sort_by parameter, which Advanced Search's pager block sets too). Views
+  // builds the sorts in the order of $view->sort, and a non-exposed sort
+  // placed first would still decide the order: on fjt's /repertoire the
+  // chosen "Title" sort did nothing. The flagged sorts go last instead of
+  // away, so that choosing "Relevance", which ranks nothing without a search,
+  // still shows the default order.
+  $sort_by = $paramList['sort_by'] ?? NULL;
+  if (!is_string($sort_by) || $sort_by === '') {
+    return;
+  }
+  foreach ($view->sort as $id => $handler) {
+    if ($handler->isExposed() && ($handler->options['expose']['field_identifier'] ?? $id) === $sort_by) {
+      $view->sort = array_diff_key($view->sort, $default_only) + $default_only;
+      return;
     }
   }
 }
@@ -97,7 +125,7 @@ function advanced_search_default_sort_override_form_views_ui_config_item_form_al
   $form['options']['default_sort_only'] = [
     '#type' => 'checkbox',
     '#title' => t('Default sort only'),
-    '#description' => t('When checked, this sort will only be used as the default sort order and will be removed when a user performs a search.'),
+    '#description' => t('When checked, this sort will only be used as the default sort order: it is removed when a user performs a search, and applied after a sort the user chooses.'),
     '#default_value' => $default_value,
   ];
 

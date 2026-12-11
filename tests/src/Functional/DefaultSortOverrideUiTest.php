@@ -55,9 +55,9 @@ class DefaultSortOverrideUiTest extends BrowserTestBase {
     $this->assertSame(['Bravo', 'Charlie', 'Alpha'], $this->getTitles('test-default-sort-override'));
     // Sorted by the exposed sort "created", then title.
     $this->assertSame(['Charlie', 'Bravo', 'Alpha'], $this->getTitles('test-default-sort-override', $search));
-    // The sort chosen in the URL decides during a search only.
+    // The sort chosen in the URL decides, with or without a search.
     $sort = ['sort_by' => 'created', 'sort_order' => 'DESC'];
-    $this->assertSame(['Bravo', 'Charlie', 'Alpha'], $this->getTitles('test-default-sort-override', $sort));
+    $this->assertSame(['Alpha', 'Bravo', 'Charlie'], $this->getTitles('test-default-sort-override', $sort));
     $this->assertSame(['Alpha', 'Bravo', 'Charlie'], $this->getTitles('test-default-sort-override', $search + $sort));
 
     // A view without the option keeps its default sort.
@@ -77,7 +77,7 @@ class DefaultSortOverrideUiTest extends BrowserTestBase {
     $this->assertSession()->statusCodeEquals(200);
     $this->assertSession()->fieldExists('options[default_sort_only]');
     $this->assertSession()->checkboxNotChecked('options[default_sort_only]');
-    $this->assertSession()->pageTextContains('When checked, this sort will only be used as the default sort order and will be removed when a user performs a search.');
+    $this->assertSession()->pageTextContains('When checked, this sort will only be used as the default sort order: it is removed when a user performs a search, and applied after a sort the user chooses.');
     $this->submitForm(['options[default_sort_only]' => TRUE], 'Apply');
     $this->drupalGet('admin/structure/views/view/test_default_sort_plain');
     $this->submitForm([], 'Save');
